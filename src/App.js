@@ -13,6 +13,7 @@ import FoodRestaurantsPage from './components/FoodRestaurantsPage';
 import AccommodationPage from './components/AccommodationPage';
 import MemoriesPage from './components/MemoriesPage';
 import MemoryFolderPage from './components/MemoryFolderPage';
+import DayWisePlannerPage from './components/DayWisePlannerPage';
 
 function App() {
   return (
@@ -33,6 +34,8 @@ function App() {
             <Route path="/accommodations" element={<AccommodationPage />} />
             <Route path="/memories" element={<MemoriesPage />} />
             <Route path="/memories/:folderId" element={<MemoryFolderPage />} />
+            <Route path="/day-planner" element={<DayWisePlannerPage />} />
+            <Route path="/plans/:planId/day-planner" element={<DayWisePlannerPage />} />
 
         </Routes>
       </div>
