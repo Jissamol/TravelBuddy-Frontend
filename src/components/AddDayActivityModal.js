@@ -1,16 +1,23 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import {
-  FaTimes,
-  FaPlus,
-  FaMapMarkerAlt,
+  FaCamera,
   FaClock,
   FaCompass,
-  FaSpinner,
+  FaHourglassHalf,
+  FaMapMarkerAlt,
+  FaPlus,
   FaSave,
+  FaSpinner,
   FaStar,
+  FaTimes,
 } from "react-icons/fa";
 import { fetchNearbyPlaces } from "../api/placesApi";
+import {
+  createDayActivity,
+  extractApiError,
+  updateDayActivity,
+} from "../api/dayPlannerApi";
 
 const Overlay = styled.div`
   position: fixed;
@@ -20,15 +27,15 @@ const Overlay = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: 2050;
   padding: 1rem;
 `;
 
 const ModalCard = styled.div`
   background: #ffffff;
   width: 100%;
-  max-width: 640px;
-  max-height: 90vh;
+  max-width: 660px;
+  max-height: 92vh;
   border-radius: 20px;
   box-shadow: 0 25px 50px rgba(15, 23, 42, 0.25);
   display: flex;
@@ -37,7 +44,7 @@ const ModalCard = styled.div`
 `;
 
 const ModalHeader = styled.div`
-  padding: 1.25rem 1.5rem;
+  padding: 1.2rem 1.5rem;
   border-bottom: 1px solid #e2e8f0;
   display: flex;
   align-items: center;
@@ -46,7 +53,7 @@ const ModalHeader = styled.div`
 
 const Title = styled.h3`
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.2rem;
   font-weight: 700;
   color: #0f172a;
 `;
@@ -88,7 +95,7 @@ const TabBtn = styled.button`
 `;
 
 const ModalBody = styled.div`
-  padding: 1.5rem;
+  padding: 1.4rem 1.5rem;
   overflow-y: auto;
   flex: 1;
 `;
@@ -96,14 +103,23 @@ const ModalBody = styled.div`
 const Form = styled.form`
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.95rem;
 `;
 
 const Row = styled.div`
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem;
   @media (max-width: 540px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const ThreeColRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.95rem;
+  @media (max-width: 600px) {
     grid-template-columns: 1fr;
   }
 `;
@@ -111,24 +127,24 @@ const Row = styled.div`
 const FieldGroup = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.35rem;
   position: relative;
 `;
 
 const Label = styled.label`
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: #334155;
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
 `;
 
 const Input = styled.input`
-  padding: 0.65rem 0.85rem;
+  padding: 0.62rem 0.82rem;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   color: #0f172a;
   outline: none;
   &:focus {
@@ -138,10 +154,10 @@ const Input = styled.input`
 `;
 
 const Select = styled.select`
-  padding: 0.65rem 0.85rem;
+  padding: 0.62rem 0.82rem;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   color: #0f172a;
   background: #fff;
   outline: none;
@@ -151,11 +167,11 @@ const Select = styled.select`
 `;
 
 const TextArea = styled.textarea`
-  padding: 0.65rem 0.85rem;
+  padding: 0.62rem 0.82rem;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  font-size: 0.95rem;
-  min-height: 80px;
+  font-size: 0.94rem;
+  min-height: 76px;
   resize: vertical;
   outline: none;
   &:focus {
@@ -174,15 +190,15 @@ const SuggestionsList = styled.ul`
   list-style: none;
   margin: 4px 0 0;
   padding: 0;
-  max-height: 160px;
+  max-height: 165px;
   overflow-y: auto;
   z-index: 30;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
 `;
 
 const SuggestionItem = styled.li`
   padding: 0.6rem 0.85rem;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   color: #334155;
   cursor: pointer;
   border-bottom: 1px solid #f1f5f9;
@@ -192,6 +208,41 @@ const SuggestionItem = styled.li`
   &:hover {
     background: #eff6ff;
     color: #1e3a8a;
+  }
+`;
+
+const CoordHint = styled.div`
+  font-size: 0.78rem;
+  color: ${(p) => (p.$valid ? "#15803d" : "#64748b")};
+  margin-top: 2px;
+`;
+
+const FileRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+`;
+
+const FileLabel = styled.label`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.52rem 0.85rem;
+  border: 1px dashed #94a3b8;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover {
+    background: #eff6ff;
+    border-color: #1e3a8a;
+    color: #1e3a8a;
+  }
+  input {
+    display: none;
   }
 `;
 
@@ -208,7 +259,7 @@ const SubmitBtn = styled.button`
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  margin-top: 0.5rem;
+  margin-top: 0.35rem;
   &:hover {
     background: #1e40af;
   }
@@ -313,9 +364,19 @@ const CATEGORY_TO_ACTIVITY = {
   hotels: "accommodation",
 };
 
+const computeMinutesBetween = (start, end) => {
+  if (!start || !end) return "";
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  if ([sh, sm, eh, em].some(Number.isNaN)) return "";
+  const diff = eh * 60 + em - (sh * 60 + sm);
+  return diff >= 0 ? String(diff) : "";
+};
+
 function AddDayActivityModal({
   planId,
-  totalDays,
+  days = [],
+  totalDays = 3,
   defaultDay = 1,
   editingItem = null,
   tripDestination = "",
@@ -326,6 +387,7 @@ function AddDayActivityModal({
   const [activeTab, setActiveTab] = useState("manual");
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const debounceRef = useRef(null);
 
   const [formData, setFormData] = useState({
     name: editingItem?.name || "",
@@ -336,8 +398,14 @@ function AddDayActivityModal({
     longitude: editingItem?.lon ?? editingItem?.longitude ?? 0,
     startTime: editingItem?.startTime ? editingItem.startTime.slice(0, 5) : "",
     endTime: editingItem?.endTime ? editingItem.endTime.slice(0, 5) : "",
+    estimatedDuration:
+      editingItem?.estimatedDuration !== null && editingItem?.estimatedDuration !== undefined
+        ? String(editingItem.estimatedDuration)
+        : "",
     description: editingItem?.description || "",
+    imageUrl: editingItem?.imageUrl || "",
   });
+  const [imageFile, setImageFile] = useState(null);
 
   const [suggestions, setSuggestions] = useState([]);
   const [nearbyCategory, setNearbyCategory] = useState("tourist_spots");
@@ -345,6 +413,12 @@ function AddDayActivityModal({
   const [nearbyLoading, setNearbyLoading] = useState(false);
   const [nearbyError, setNearbyError] = useState("");
   const [addingPlaceId, setAddingPlaceId] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (activeTab !== "discover" || isEditing) return;
@@ -403,7 +477,7 @@ function AddDayActivityModal({
         }
       } catch (err) {
         if (!cancelled) {
-          setNearbyError("Failed to fetch nearby places.");
+          setNearbyError(extractApiError(err, "Failed to fetch nearby places."));
         }
       } finally {
         if (!cancelled) setNearbyLoading(false);
@@ -416,13 +490,25 @@ function AddDayActivityModal({
     };
   }, [activeTab, nearbyCategory, tripDestination, isEditing]);
 
+  const handleTimeChange = (field, value) => {
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      const computed = computeMinutesBetween(next.startTime, next.endTime);
+      if (computed !== "") {
+        next.estimatedDuration = computed;
+      }
+      return next;
+    });
+  };
+
   const handleLocationInput = (value) => {
     setFormData((prev) => ({ ...prev, location: value }));
+    if (debounceRef.current) clearTimeout(debounceRef.current);
     if (value.trim().length < 3) {
       setSuggestions([]);
       return;
     }
-    const timer = setTimeout(async () => {
+    debounceRef.current = setTimeout(async () => {
       try {
         const res = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
@@ -437,7 +523,6 @@ function AddDayActivityModal({
         console.error("Autocomplete error:", err);
       }
     }, 350);
-    return () => clearTimeout(timer);
   };
 
   const handleSelectSuggestion = (s) => {
@@ -455,26 +540,27 @@ function AddDayActivityModal({
     setSaving(true);
     setErrorMsg("");
 
-    const token = localStorage.getItem("access");
-    if (!token) {
-      setErrorMsg("Please log in to edit this trip.");
-      setSaving(false);
-      return;
-    }
-
-    const url = isEditing
-      ? `http://localhost:8000/api/travel/day-planner/items/${editingItem.id}/`
-      : `http://localhost:8000/api/travel/plans/${planId}/day-planner/items/`;
-
     try {
-      const res = await fetch(url, {
-        method: isEditing ? "PATCH" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          name: formData.name,
+      let payload;
+      if (imageFile) {
+        payload = new FormData();
+        payload.append("name", formData.name.trim());
+        payload.append("day_number", String(Number(formData.dayNumber)));
+        payload.append("activity_type", formData.activityType);
+        payload.append("location", formData.location);
+        payload.append("latitude", String(Number(formData.latitude) || 0));
+        payload.append("longitude", String(Number(formData.longitude) || 0));
+        if (formData.startTime) payload.append("start_time", formData.startTime);
+        if (formData.endTime) payload.append("end_time", formData.endTime);
+        if (formData.estimatedDuration !== "") {
+          payload.append("estimated_duration", String(Number(formData.estimatedDuration)));
+        }
+        payload.append("description", formData.description);
+        if (formData.imageUrl) payload.append("image_url", formData.imageUrl);
+        payload.append("custom_image", imageFile);
+      } else {
+        payload = {
+          name: formData.name.trim(),
           dayNumber: Number(formData.dayNumber),
           activityType: formData.activityType,
           location: formData.location,
@@ -482,73 +568,72 @@ function AddDayActivityModal({
           longitude: Number(formData.longitude) || 0,
           startTime: formData.startTime || null,
           endTime: formData.endTime || null,
+          estimatedDuration:
+            formData.estimatedDuration !== ""
+              ? Number(formData.estimatedDuration)
+              : null,
           description: formData.description,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save activity.");
+          imageUrl: formData.imageUrl || "",
+        };
       }
-      onSaved(data);
+
+      const saved = isEditing
+        ? await updateDayActivity(editingItem.id, payload)
+        : await createDayActivity(planId, payload);
+
+      onSaved(saved);
     } catch (err) {
-      setErrorMsg(err.message);
+      setErrorMsg(extractApiError(err, "Failed to save activity."));
     } finally {
       setSaving(false);
     }
   };
 
   const handleAddNearbyPlace = async (place) => {
-    const token = localStorage.getItem("access");
-    if (!token) {
-      setNearbyError("Please log in to add places to this trip.");
-      return;
-    }
-
     setAddingPlaceId(place.placeId || place.id || place.name);
     setNearbyError("");
     try {
-      const res = await fetch(
-        `http://localhost:8000/api/travel/plans/${planId}/day-planner/items/`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            name: place.name,
-            description:
-              place.description ||
-              `Planned visit to ${place.name}${place.address ? ` (${place.address})` : ""}.`,
-            location: place.address || "",
-            latitude: place.lat || 0,
-            longitude: place.lon || 0,
-            imageUrl: place.image || "",
-            category: nearbyCategory,
-            activityType: CATEGORY_TO_ACTIVITY[nearbyCategory] || "sightseeing",
-            dayNumber: Number(formData.dayNumber),
-          }),
-        }
-      );
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to add place.");
-      }
-      onSaved(data);
+      const saved = await createDayActivity(planId, {
+        name: place.name,
+        description:
+          place.description ||
+          `Planned visit to ${place.name}${place.address ? ` (${place.address})` : ""}.`,
+        location: place.address || "",
+        latitude: place.lat || 0,
+        longitude: place.lon || 0,
+        imageUrl: place.image || "",
+        category: nearbyCategory,
+        activityType: CATEGORY_TO_ACTIVITY[nearbyCategory] || "sightseeing",
+        dayNumber: Number(formData.dayNumber),
+      });
+      onSaved(saved);
     } catch (err) {
-      setNearbyError(err.message);
+      setNearbyError(extractApiError(err, "Failed to add place."));
     } finally {
       setAddingPlaceId(null);
     }
   };
 
+  const dayOptions =
+    days.length > 0
+      ? days.map((d) => ({
+          dayNumber: d.dayNumber,
+          label: d.date ? `Day ${d.dayNumber} (${d.date})` : `Day ${d.dayNumber}`,
+        }))
+      : Array.from({ length: totalDays }, (_, i) => ({
+          dayNumber: i + 1,
+          label: `Day ${i + 1}`,
+        }));
+
+  const hasCoords = Number(formData.latitude) !== 0 || Number(formData.longitude) !== 0;
+
   return (
     <Overlay onClick={onClose}>
       <ModalCard onClick={(e) => e.stopPropagation()}>
         <ModalHeader>
-          <Title>{isEditing ? "Edit Activity" : `Add Activity to Day ${formData.dayNumber}`}</Title>
+          <Title>
+            {isEditing ? "Edit Activity" : `Add Activity to Day ${formData.dayNumber}`}
+          </Title>
           <CloseBtn type="button" onClick={onClose}>
             <FaTimes />
           </CloseBtn>
@@ -590,9 +675,9 @@ function AddDayActivityModal({
                       }))
                     }
                   >
-                    {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => (
-                      <option key={d} value={d}>
-                        Day {d}
+                    {dayOptions.map((d) => (
+                      <option key={d.dayNumber} value={d.dayNumber}>
+                        {d.label}
                       </option>
                     ))}
                   </Select>
@@ -615,7 +700,7 @@ function AddDayActivityModal({
               </Row>
 
               <FieldGroup>
-                <Label>Activity / Place Name *</Label>
+                <Label>Activity / Destination Name *</Label>
                 <Input
                   type="text"
                   required
@@ -629,11 +714,11 @@ function AddDayActivityModal({
 
               <FieldGroup>
                 <Label>
-                  <FaMapMarkerAlt /> Location / Address
+                  <FaMapMarkerAlt /> Location Selection
                 </Label>
                 <Input
                   type="text"
-                  placeholder="Search place or enter address"
+                  placeholder="Search a place or address (select from dropdown for map pin)"
                   value={formData.location}
                   onChange={(e) => handleLocationInput(e.target.value)}
                 />
@@ -649,9 +734,16 @@ function AddDayActivityModal({
                     ))}
                   </SuggestionsList>
                 )}
+                <CoordHint $valid={hasCoords}>
+                  {hasCoords
+                    ? `Map coordinates set: ${Number(formData.latitude).toFixed(4)}, ${Number(
+                        formData.longitude
+                      ).toFixed(4)}`
+                    : "Tip: Pick a suggestion above to pin this activity on the map."}
+                </CoordHint>
               </FieldGroup>
 
-              <Row>
+              <ThreeColRow>
                 <FieldGroup>
                   <Label>
                     <FaClock /> Start Time
@@ -659,9 +751,7 @@ function AddDayActivityModal({
                   <Input
                     type="time"
                     value={formData.startTime}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, startTime: e.target.value }))
-                    }
+                    onChange={(e) => handleTimeChange("startTime", e.target.value)}
                   />
                 </FieldGroup>
                 <FieldGroup>
@@ -671,15 +761,30 @@ function AddDayActivityModal({
                   <Input
                     type="time"
                     value={formData.endTime}
+                    onChange={(e) => handleTimeChange("endTime", e.target.value)}
+                  />
+                </FieldGroup>
+                <FieldGroup>
+                  <Label>
+                    <FaHourglassHalf /> Duration (min)
+                  </Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 90"
+                    value={formData.estimatedDuration}
                     onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, endTime: e.target.value }))
+                      setFormData((prev) => ({
+                        ...prev,
+                        estimatedDuration: e.target.value,
+                      }))
                     }
                   />
                 </FieldGroup>
-              </Row>
+              </ThreeColRow>
 
               <FieldGroup>
-                <Label>Notes / Description</Label>
+                <Label>Description / Notes</Label>
                 <TextArea
                   placeholder="Optional notes, tickets, or reminders..."
                   value={formData.description}
@@ -687,6 +792,30 @@ function AddDayActivityModal({
                     setFormData((prev) => ({ ...prev, description: e.target.value }))
                   }
                 />
+              </FieldGroup>
+
+              <FieldGroup>
+                <Label>Optional Image</Label>
+                <FileRow>
+                  <FileLabel>
+                    <FaCamera />
+                    {imageFile ? imageFile.name : "Upload Image"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                    />
+                  </FileLabel>
+                  <Input
+                    style={{ flex: 1, minWidth: 180 }}
+                    type="url"
+                    placeholder="Or paste image URL (optional)"
+                    value={formData.imageUrl}
+                    onChange={(e) =>
+                      setFormData((prev) => ({ ...prev, imageUrl: e.target.value }))
+                    }
+                  />
+                </FileRow>
               </FieldGroup>
 
               <SubmitBtn type="submit" disabled={saving}>
@@ -719,9 +848,9 @@ function AddDayActivityModal({
                       }))
                     }
                   >
-                    {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => (
-                      <option key={d} value={d}>
-                        Day {d}
+                    {dayOptions.map((d) => (
+                      <option key={d.dayNumber} value={d.dayNumber}>
+                        {d.label}
                       </option>
                     ))}
                   </Select>
