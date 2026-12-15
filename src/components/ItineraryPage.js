@@ -19,6 +19,7 @@ import Sidebar from "./Sidebar";
 import LiveRoute from "./LiveRoute";
 import ShareModal from "./ShareModal";
 import DayWisePlannerWorkspace from "./DayWisePlannerWorkspace";
+import TripBudgetWorkspace from "./TripBudgetWorkspace";
 
 // ---------------- Styled Components (unchanged) ----------------
 const MainContainer = styled.div`
@@ -816,12 +817,33 @@ function ItineraryPage() {
                     >
                       Day-wise Planner
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("budget")}
+                      style={{
+                        border: "none",
+                        padding: "0.55rem 1.2rem",
+                        borderRadius: "999px",
+                        fontWeight: 700,
+                        fontSize: "0.9rem",
+                        cursor: "pointer",
+                        background: viewMode === "budget" ? "#ffffff" : "transparent",
+                        color: viewMode === "budget" ? "#667eea" : "#ffffff",
+                      }}
+                    >
+                      Budget & Expenses
+                    </button>
                   </div>
                 )}
 
               </Header>
 
-              {viewMode === "daywise" && (activePlanId || tripInfo?.id) ? (
+              {viewMode === "budget" && (activePlanId || tripInfo?.id) ? (
+                <TripBudgetWorkspace
+                  planId={activePlanId || tripInfo.id}
+                  shareToken={token}
+                />
+              ) : viewMode === "daywise" && (activePlanId || tripInfo?.id) ? (
                 <DayWisePlannerWorkspace
                   planId={activePlanId || tripInfo.id}
                   shareToken={token}
