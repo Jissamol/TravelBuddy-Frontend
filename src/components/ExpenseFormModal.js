@@ -201,6 +201,9 @@ function ExpenseFormModal({
     notes: editingExpense?.notes || "",
   });
   const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptPreview, setReceiptPreview] = useState(
+    editingExpense?.receiptImage || ""
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -429,8 +432,29 @@ function ExpenseFormModal({
               id="expense-receipt"
               type="file"
               accept="image/*"
-              onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+              onChange={(e) => {
+                const file = e.target.files?.[0] || null;
+                setReceiptFile(file);
+                if (file) {
+                  setReceiptPreview(URL.createObjectURL(file));
+                }
+              }}
             />
+            {receiptPreview && (
+              <div style={{ marginTop: "0.45rem" }}>
+                <img
+                  src={receiptPreview}
+                  alt="Receipt preview"
+                  style={{
+                    maxHeight: 110,
+                    maxWidth: "100%",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    objectFit: "cover",
+                  }}
+                />
+              </div>
+            )}
           </FieldGroup>
 
           <Actions>

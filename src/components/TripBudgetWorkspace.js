@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import {
+  FaChartBar,
   FaChartPie,
   FaCheck,
   FaCoins,
@@ -56,6 +57,20 @@ const ErrorBanner = styled.div`
     color: #b91c1c;
     cursor: pointer;
   }
+`;
+
+const OverBudgetAlert = styled.div`
+  background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+  border-radius: 14px;
+  padding: 0.9rem 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.08);
 `;
 
 const KpiGrid = styled.div`
@@ -212,15 +227,15 @@ const PanelHeader = styled.div`
 const DonutLayout = styled.div`
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1.4rem;
   flex-wrap: wrap;
   justify-content: center;
 `;
 
 const DonutSvgWrap = styled.div`
   position: relative;
-  width: 164px;
-  height: 164px;
+  width: 170px;
+  height: 170px;
   flex-shrink: 0;
 `;
 
@@ -232,16 +247,16 @@ const DonutCenter = styled.div`
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 0.5rem;
+  padding: 0.75rem;
   pointer-events: none;
   span {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: #64748b;
     font-weight: 600;
     text-transform: uppercase;
   }
   strong {
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     color: #0f172a;
     font-weight: 800;
   }
@@ -249,10 +264,10 @@ const DonutCenter = styled.div`
 
 const LegendList = styled.div`
   flex: 1;
-  min-width: 210px;
+  min-width: 220px;
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.5rem;
 `;
 
 const LegendRow = styled.div`
@@ -260,14 +275,18 @@ const LegendRow = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   color: #334155;
+  padding: 0.25rem 0.45rem;
+  border-radius: 8px;
+  background: ${(p) => (p.$highlighted ? "#f1f5f9" : "transparent")};
+  transition: background 0.15s;
 `;
 
 const LegendLabel = styled.div`
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
   font-weight: 600;
 `;
 
@@ -279,30 +298,52 @@ const ColorDot = styled.span`
   flex-shrink: 0;
 `;
 
-const BarList = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+const DailyChartScroll = styled.div`
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
 `;
 
-const BarRow = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+const MemberGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.9rem;
 `;
 
-const BarHeader = styled.div`
+const MemberCard = styled.div`
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 0.95rem 1rem;
+  background: #f8fafc;
   display: flex;
-  justify-content: space-between;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: #334155;
+  flex-direction: column;
+  gap: 0.55rem;
+`;
+
+const MemberTop = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+`;
+
+const MemberAvatar = styled.div`
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #1e3a8a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.92rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 `;
 
 const BarTrack = styled.div`
   width: 100%;
-  height: 10px;
-  background: #f1f5f9;
+  height: 8px;
+  background: #e2e8f0;
   border-radius: 999px;
   overflow: hidden;
 `;
@@ -310,17 +351,15 @@ const BarTrack = styled.div`
 const BarFill = styled.div`
   height: 100%;
   width: ${(p) => Math.max(p.$amount > 0 ? 4 : 0, p.$width || 0)}%;
-  background: ${(p) => p.$color || "#1e3a8a"};
+  background: ${(p) => p.$color || "#7c5cff"};
   border-radius: 999px;
   transition: width 0.3s ease;
 `;
 
 const Toolbar = styled.div`
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.85rem;
 `;
 
 const FilterPills = styled.div`
@@ -331,12 +370,12 @@ const FilterPills = styled.div`
 `;
 
 const Pill = styled.button`
-  padding: 0.38rem 0.8rem;
+  padding: 0.36rem 0.78rem;
   border-radius: 999px;
   border: 1px solid ${(p) => (p.$active ? "#1e3a8a" : "#cbd5e1")};
   background: ${(p) => (p.$active ? "#1e3a8a" : "#ffffff")};
   color: ${(p) => (p.$active ? "#ffffff" : "#475569")};
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
 `;
@@ -359,10 +398,10 @@ const SearchWrap = styled.div`
     font-size: 0.85rem;
   }
   input {
-    padding: 0.48rem 0.8rem 0.48rem 2rem;
+    padding: 0.46rem 0.8rem 0.46rem 2rem;
     border: 1px solid #cbd5e1;
     border-radius: 10px;
-    font-size: 0.86rem;
+    font-size: 0.85rem;
     outline: none;
     &:focus {
       border-color: #1e3a8a;
@@ -370,11 +409,21 @@ const SearchWrap = styled.div`
   }
 `;
 
-const SelectInput = styled.select`
-  padding: 0.48rem 0.75rem;
+const CompactInput = styled.input`
+  padding: 0.44rem 0.68rem;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
-  font-size: 0.86rem;
+  font-size: 0.83rem;
+  color: #334155;
+  background: #ffffff;
+  outline: none;
+`;
+
+const SelectInput = styled.select`
+  padding: 0.46rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.84rem;
   color: #334155;
   background: #ffffff;
   outline: none;
@@ -405,7 +454,7 @@ const SecondaryBtn = styled.button`
   background: #ffffff;
   color: #334155;
   border: 1px solid #cbd5e1;
-  padding: 0.46rem 0.85rem;
+  padding: 0.45rem 0.82rem;
   border-radius: 9px;
   font-weight: 600;
   font-size: 0.82rem;
@@ -419,10 +468,51 @@ const SecondaryBtn = styled.button`
   }
 `;
 
+const TabSwitch = styled.div`
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 10px;
+  gap: 4px;
+  button {
+    border: none;
+    padding: 0.36rem 0.78rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: transparent;
+    color: #64748b;
+    &.active {
+      background: #ffffff;
+      color: #1e3a8a;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+  }
+`;
+
 const ExpenseList = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+`;
+
+const MemberGroupBlock = styled.div`
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 0.9rem;
+`;
+
+const MemberGroupHeader = styled.div`
+  background: #f8fafc;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 700;
+  color: #0f172a;
 `;
 
 const ExpenseRow = styled.div`
@@ -444,10 +534,31 @@ const ExpenseRow = styled.div`
 
 const ExpenseLeft = styled.div`
   display: flex;
-  flex-direction: column;
-  gap: 0.32rem;
+  align-items: flex-start;
+  gap: 0.85rem;
   flex: 1;
-  min-width: 220px;
+  min-width: 240px;
+`;
+
+const ReceiptThumb = styled.img`
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #cbd5e1;
+  cursor: pointer;
+  flex-shrink: 0;
+  &:hover {
+    opacity: 0.88;
+  }
+`;
+
+const ExpenseDetails = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+  min-width: 0;
 `;
 
 const ExpenseTitleRow = styled.div`
@@ -485,7 +596,7 @@ const ExpenseMeta = styled.div`
 const ExpenseRight = styled.div`
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.7rem;
 `;
 
 const AmountTag = styled.div`
@@ -519,27 +630,15 @@ const EmptyBox = styled.div`
   color: #64748b;
 `;
 
-const TabSwitch = styled.div`
-  display: inline-flex;
-  background: #f1f5f9;
-  padding: 3px;
-  border-radius: 10px;
-  gap: 4px;
-  button {
-    border: none;
-    padding: 0.35rem 0.75rem;
-    border-radius: 8px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    background: transparent;
-    color: #64748b;
-    &.active {
-      background: #ffffff;
-      color: #1e3a8a;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-    }
-  }
+const LightboxOverlay = styled.div`
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2200;
+  padding: 1.5rem;
 `;
 
 function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
@@ -548,10 +647,16 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
   const [errorMsg, setErrorMsg] = useState("");
   const [actionError, setActionError] = useState("");
 
+  // Filters & sorting
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [dayFilter, setDayFilter] = useState("");
+  const [memberFilter, setMemberFilter] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
-  const [breakdownTab, setBreakdownTab] = useState("daily");
+  const [sortBy, setSortBy] = useState("newest");
+  const [ledgerView, setLedgerView] = useState("list"); // list | grouped
+  const [hoveredCategory, setHoveredCategory] = useState(null);
 
   const [showBudgetEditor, setShowBudgetEditor] = useState(false);
   const [budgetForm, setBudgetForm] = useState({
@@ -565,6 +670,7 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
     open: false,
     editingExpense: null,
   });
+  const [receiptLightbox, setReceiptLightbox] = useState(null);
 
   const loadBudgetData = useCallback(
     async (silent = false) => {
@@ -579,6 +685,9 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
           {
             category: categoryFilter,
             tripDay: dayFilter,
+            paidBy: memberFilter,
+            startDate,
+            endDate,
           },
           shareToken
         );
@@ -600,7 +709,16 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
         if (!silent) setLoading(false);
       }
     },
-    [planId, categoryFilter, dayFilter, shareToken, onPlanLoaded]
+    [
+      planId,
+      categoryFilter,
+      dayFilter,
+      memberFilter,
+      startDate,
+      endDate,
+      shareToken,
+      onPlanLoaded,
+    ]
   );
 
   useEffect(() => {
@@ -608,12 +726,14 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
   }, [loadBudgetData]);
 
   useEffect(() => {
-    if (!planId || expenseModal.open || showBudgetEditor) return undefined;
+    if (!planId || expenseModal.open || showBudgetEditor || receiptLightbox) {
+      return undefined;
+    }
     const timer = setInterval(() => {
       loadBudgetData(true);
     }, 15000);
     return () => clearInterval(timer);
-  }, [planId, expenseModal.open, showBudgetEditor, loadBudgetData]);
+  }, [planId, expenseModal.open, showBudgetEditor, receiptLightbox, loadBudgetData]);
 
   const membersList = useMemo(() => {
     if (!data?.plan) return [];
@@ -633,15 +753,47 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
   }, [data]);
 
   const visibleExpenses = useMemo(() => {
-    const items = data?.expenses || [];
+    const items = [...(data?.expenses || [])];
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (exp) =>
-        exp.title.toLowerCase().includes(q) ||
-        (exp.notes && exp.notes.toLowerCase().includes(q))
-    );
-  }, [data, searchTerm]);
+    const filtered = q
+      ? items.filter(
+          (exp) =>
+            exp.title.toLowerCase().includes(q) ||
+            (exp.description && exp.description.toLowerCase().includes(q)) ||
+            (exp.notes && exp.notes.toLowerCase().includes(q))
+        )
+      : items;
+
+    const toTimestamp = (exp) => {
+      const dateVal = exp.expenseDate ? `${exp.expenseDate}T00:00:00` : exp.createdAt;
+      return new Date(dateVal || 0).getTime();
+    };
+
+    if (sortBy === "highest") {
+      return filtered.sort((a, b) => Number(b.amount) - Number(a.amount));
+    }
+    if (sortBy === "oldest") {
+      return filtered.sort((a, b) => toTimestamp(a) - toTimestamp(b));
+    }
+    // newest
+    return filtered.sort((a, b) => toTimestamp(b) - toTimestamp(a));
+  }, [data, searchTerm, sortBy]);
+
+  const groupedByMember = useMemo(() => {
+    const groups = {};
+    visibleExpenses.forEach((exp) => {
+      const key =
+        exp.paidByDetails?.username ||
+        exp.createdByDetails?.username ||
+        "Unassigned";
+      if (!groups[key]) {
+        groups[key] = { username: key, total: 0, items: [] };
+      }
+      groups[key].total += Number(exp.amount || 0);
+      groups[key].items.push(exp);
+    });
+    return Object.values(groups).sort((a, b) => b.total - a.total);
+  }, [visibleExpenses]);
 
   const handleSaveBudget = async (e) => {
     e.preventDefault();
@@ -672,6 +824,24 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
       setActionError(extractApiError(err, "Failed to delete expense."));
     }
   };
+
+  const clearFilters = () => {
+    setCategoryFilter("all");
+    setDayFilter("");
+    setMemberFilter("");
+    setStartDate("");
+    setEndDate("");
+    setSearchTerm("");
+    setSortBy("newest");
+  };
+
+  const hasActiveFilters =
+    categoryFilter !== "all" ||
+    Boolean(dayFilter) ||
+    Boolean(memberFilter) ||
+    Boolean(startDate) ||
+    Boolean(endDate) ||
+    Boolean(searchTerm.trim());
 
   if (loading) {
     return (
@@ -710,15 +880,17 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
   const categoryBreakdown = summary.categoryBreakdown || [];
   const dailyBreakdown = summary.dailyBreakdown || [];
   const memberBreakdown = summary.memberBreakdown || [];
+  const totalSpentVal = summary.totalExpenses ?? summary.totalSpent ?? 0;
+  const percentUsedVal = summary.percentageSpent ?? summary.percentUsed ?? 0;
 
-  // Donut SVG math
-  const radius = 56;
+  // Doughnut SVG math
+  const radius = 58;
   const circumference = 2 * Math.PI * radius;
   let cumulativeOffset = 0;
   const donutSegments = categoryBreakdown
-    .filter((c) => c.amount > 0 && summary.totalSpent > 0)
+    .filter((c) => c.amount > 0 && totalSpentVal > 0)
     .map((c) => {
-      const fraction = c.amount / summary.totalSpent;
+      const fraction = c.amount / totalSpentVal;
       const strokeLength = fraction * circumference;
       const seg = {
         ...c,
@@ -730,8 +902,81 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
       return seg;
     });
 
+  const hoveredCatData = hoveredCategory
+    ? categoryBreakdown.find((c) => c.category === hoveredCategory)
+    : null;
+
+  // Daily Bar Chart SVG math
   const maxDailySpend = Math.max(1, ...dailyBreakdown.map((d) => d.amount));
-  const maxMemberSpend = Math.max(1, ...memberBreakdown.map((m) => m.amount));
+  const barSlotWidth = 64;
+  const barChartWidth = Math.max(360, dailyBreakdown.length * barSlotWidth + 32);
+  const barAreaHeight = 140;
+
+  const renderExpenseRow = (exp) => {
+    const catInfo = CATEGORY_MAP[exp.category] || CATEGORY_MAP.other;
+    return (
+      <ExpenseRow key={exp.id}>
+        <ExpenseLeft>
+          {exp.receiptImage && (
+            <ReceiptThumb
+              src={exp.receiptImage}
+              alt={`Receipt for ${exp.title}`}
+              title="Click to enlarge receipt"
+              onClick={() => setReceiptLightbox(exp.receiptImage)}
+            />
+          )}
+          <ExpenseDetails>
+            <ExpenseTitleRow>
+              <strong>{exp.title}</strong>
+              <Badge $bg={`${catInfo.color}18`} $color={catInfo.color}>
+                {catInfo.label}
+              </Badge>
+              {exp.dayNumber && (
+                <Badge $bg="#eff6ff" $color="#1e40af">
+                  Day {exp.dayNumber}
+                </Badge>
+              )}
+            </ExpenseTitleRow>
+            <ExpenseMeta>
+              {exp.expenseDate && <span>Date: {exp.expenseDate}</span>}
+              {exp.paidByDetails?.username && (
+                <span>Paid by {exp.paidByDetails.username}</span>
+              )}
+              {exp.description && <span>{exp.description}</span>}
+              {exp.notes && <span>Note: {exp.notes}</span>}
+            </ExpenseMeta>
+          </ExpenseDetails>
+        </ExpenseLeft>
+
+        <ExpenseRight>
+          <AmountTag>{formatCurrency(exp.amount, exp.currency || currency)}</AmountTag>
+          {canEdit && (
+            <>
+              <IconBtn
+                type="button"
+                title="Edit expense"
+                onClick={() =>
+                  setExpenseModal({ open: true, editingExpense: exp })
+                }
+              >
+                <FaEdit />
+              </IconBtn>
+              <IconBtn
+                type="button"
+                title="Delete expense"
+                $bg="#fef2f2"
+                $color="#b91c1c"
+                $hoverBg="#fee2e2"
+                onClick={() => handleDeleteExpense(exp)}
+              >
+                <FaTrash />
+              </IconBtn>
+            </>
+          )}
+        </ExpenseRight>
+      </ExpenseRow>
+    );
+  };
 
   return (
     <Wrapper>
@@ -751,10 +996,22 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
         </ErrorBanner>
       )}
 
+      {summary.isOverBudget && (
+        <OverBudgetAlert role="status">
+          <FaExclamationTriangle size={18} />
+          <span>
+            Budget Exceeded! Spending is{" "}
+            {formatCurrency(Math.abs(summary.remainingBudget), currency)} over your{" "}
+            {formatCurrency(summary.totalBudget, currency)} budget ({percentUsedVal}%
+            used).
+          </span>
+        </OverBudgetAlert>
+      )}
+
       <KpiGrid>
         <KpiCard>
           <KpiTop>
-            <span>Overall Budget ({currency})</span>
+            <span>Total Trip Budget ({currency})</span>
             <FaWallet color="#1e3a8a" />
           </KpiTop>
           <KpiValue>{formatCurrency(summary.totalBudget, currency)}</KpiValue>
@@ -774,10 +1031,10 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
 
         <KpiCard>
           <KpiTop>
-            <span>Total Spent</span>
+            <span>Total Amount Spent</span>
             <FaCoins color="#7c5cff" />
           </KpiTop>
-          <KpiValue>{formatCurrency(summary.totalSpent, currency)}</KpiValue>
+          <KpiValue>{formatCurrency(totalSpentVal, currency)}</KpiValue>
           <KpiSub>
             <span>{summary.expenseCount || 0} recorded expense(s)</span>
           </KpiSub>
@@ -785,7 +1042,7 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
 
         <KpiCard>
           <KpiTop>
-            <span>{summary.isOverBudget ? "Over Budget" : "Remaining Budget"}</span>
+            <span>{summary.isOverBudget ? "Over Budget By" : "Remaining Budget"}</span>
             {summary.isOverBudget ? (
               <FaExclamationTriangle color="#ef4444" />
             ) : (
@@ -808,32 +1065,30 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
           <KpiSub $color={summary.isOverBudget ? "#dc2626" : "#64748b"}>
             {summary.totalBudget > 0
               ? summary.isOverBudget
-                ? "Spending exceeded budget"
+                ? "Expenses exceed budget"
                 : "Available to spend"
-              : "Set a budget to compare spending"}
+              : "Owner can set a trip budget"}
           </KpiSub>
         </KpiCard>
 
         <KpiCard>
           <KpiTop>
-            <span>Budget Utilization</span>
+            <span>Budget Used</span>
             <FaChartPie color="#f59e0b" />
           </KpiTop>
-          <KpiValue>
-            {summary.totalBudget > 0 ? `${summary.percentUsed}%` : "—"}
-          </KpiValue>
+          <KpiValue>{summary.totalBudget > 0 ? `${percentUsedVal}%` : "—"}</KpiValue>
           <ProgressTrack>
             <ProgressFill
-              $percent={summary.totalBudget > 0 ? summary.percentUsed : 0}
+              $percent={summary.totalBudget > 0 ? percentUsedVal : 0}
             />
           </ProgressTrack>
           <KpiSub>
             <span>
               {summary.totalBudget > 0
-                ? summary.percentUsed >= 100
+                ? percentUsedVal >= 100
                   ? "Budget limit reached"
-                  : `${Math.max(0, 100 - summary.percentUsed).toFixed(1)}% remaining`
-                : "Add budget above"}
+                  : `${Math.max(0, 100 - percentUsedVal).toFixed(1)}% remaining`
+                : "Set budget to track %"}
             </span>
           </KpiSub>
         </KpiCard>
@@ -845,10 +1100,7 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
             <h3>
               <FaWallet color="#1e3a8a" /> Configure Trip Budget & Currency
             </h3>
-            <SecondaryBtn
-              type="button"
-              onClick={() => setShowBudgetEditor(false)}
-            >
+            <SecondaryBtn type="button" onClick={() => setShowBudgetEditor(false)}>
               <FaTimes /> Close
             </SecondaryBtn>
           </PanelHeader>
@@ -920,51 +1172,63 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
         <PanelCard>
           <PanelHeader>
             <h3>
-              <FaChartPie color="#1e3a8a" /> Spending by Category
+              <FaChartPie color="#1e3a8a" /> Category-wise Expenses
             </h3>
           </PanelHeader>
 
-          {summary.totalSpent <= 0 ? (
+          {totalSpentVal <= 0 ? (
             <EmptyBox style={{ padding: "1.75rem 1rem" }}>
               No expenses recorded yet. Add an expense to view category breakdown.
             </EmptyBox>
           ) : (
             <DonutLayout>
               <DonutSvgWrap>
-                <svg width="164" height="164" viewBox="0 0 164 164">
+                <svg width="170" height="170" viewBox="0 0 170 170">
                   <circle
-                    cx="82"
-                    cy="82"
+                    cx="85"
+                    cy="85"
                     r={radius}
                     fill="transparent"
                     stroke="#f1f5f9"
-                    strokeWidth="22"
+                    strokeWidth="24"
                   />
-                  <g transform="rotate(-90 82 82)">
+                  <g transform="rotate(-90 85 85)">
                     {donutSegments.map((seg) => (
                       <circle
                         key={seg.category}
-                        cx="82"
-                        cy="82"
+                        cx="85"
+                        cy="85"
                         r={radius}
                         fill="transparent"
                         stroke={seg.color}
-                        strokeWidth="22"
+                        strokeWidth={hoveredCategory === seg.category ? "28" : "24"}
                         strokeDasharray={seg.strokeDasharray}
                         strokeDashoffset={seg.strokeDashoffset}
+                        style={{ cursor: "pointer", transition: "stroke-width 0.15s" }}
+                        onMouseEnter={() => setHoveredCategory(seg.category)}
+                        onMouseLeave={() => setHoveredCategory(null)}
                       />
                     ))}
                   </g>
                 </svg>
                 <DonutCenter>
-                  <span>Spent</span>
-                  <strong>{formatCurrency(summary.totalSpent, currency)}</strong>
+                  <span>{hoveredCatData ? hoveredCatData.label : "Spent"}</span>
+                  <strong>
+                    {hoveredCatData
+                      ? formatCurrency(hoveredCatData.amount, currency)
+                      : formatCurrency(totalSpentVal, currency)}
+                  </strong>
                 </DonutCenter>
               </DonutSvgWrap>
 
               <LegendList>
                 {categoryBreakdown.map((c) => (
-                  <LegendRow key={c.category}>
+                  <LegendRow
+                    key={c.category}
+                    $highlighted={hoveredCategory === c.category}
+                    onMouseEnter={() => setHoveredCategory(c.category)}
+                    onMouseLeave={() => setHoveredCategory(null)}
+                  >
                     <LegendLabel>
                       <ColorDot $color={CATEGORY_MAP[c.category]?.color || "#64748b"} />
                       <span>{c.label}</span>
@@ -982,80 +1246,96 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
         <PanelCard>
           <PanelHeader>
             <h3>
-              <FaUsers color="#7c5cff" />{" "}
-              {breakdownTab === "daily" ? "Spending by Day" : "Spending by Member"}
+              <FaChartBar color="#1e3a8a" /> Daily Spending Bar Chart
             </h3>
-            <TabSwitch>
-              <button
-                type="button"
-                className={breakdownTab === "daily" ? "active" : ""}
-                onClick={() => setBreakdownTab("daily")}
-              >
-                By Day
-              </button>
-              <button
-                type="button"
-                className={breakdownTab === "members" ? "active" : ""}
-                onClick={() => setBreakdownTab("members")}
-              >
-                By Member
-              </button>
-            </TabSwitch>
+            {summary.monthlyBreakdown?.length > 0 && (
+              <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>
+                {summary.monthlyBreakdown
+                  .map((m) => `${m.label}: ${formatCurrency(m.amount, currency)}`)
+                  .join(" • ")}
+              </span>
+            )}
           </PanelHeader>
 
-          {breakdownTab === "daily" ? (
-            dailyBreakdown.length === 0 ? (
-              <EmptyBox style={{ padding: "1.75rem 1rem" }}>
-                No daily spending data yet.
-              </EmptyBox>
-            ) : (
-              <BarList>
-                {dailyBreakdown.map((d) => (
-                  <BarRow key={d.label}>
-                    <BarHeader>
-                      <span>
-                        {d.label}
-                        {d.date ? ` (${d.date})` : ""}
-                      </span>
-                      <span>{formatCurrency(d.amount, currency)}</span>
-                    </BarHeader>
-                    <BarTrack>
-                      <BarFill
-                        $amount={d.amount}
-                        $width={(d.amount / maxDailySpend) * 100}
-                        $color="#1e3a8a"
-                      />
-                    </BarTrack>
-                  </BarRow>
-                ))}
-              </BarList>
-            )
-          ) : memberBreakdown.length === 0 ? (
+          {dailyBreakdown.length === 0 ? (
             <EmptyBox style={{ padding: "1.75rem 1rem" }}>
-              No member contributions recorded yet.
+              No daily spending data yet.
             </EmptyBox>
           ) : (
-            <BarList>
-              {memberBreakdown.map((m) => (
-                <BarRow key={m.username}>
-                  <BarHeader>
-                    <span>
-                      {m.username} ({m.count})
-                    </span>
-                    <span>
-                      {formatCurrency(m.amount, currency)} ({m.percentage}%)
-                    </span>
-                  </BarHeader>
-                  <BarTrack>
-                    <BarFill
-                      $amount={m.amount}
-                      $width={(m.amount / maxMemberSpend) * 100}
-                      $color="#7c5cff"
+            <DailyChartScroll>
+              <svg
+                width={barChartWidth}
+                height={barAreaHeight + 52}
+                viewBox={`0 0 ${barChartWidth} ${barAreaHeight + 52}`}
+                role="img"
+                aria-label="Daily spending bar chart"
+              >
+                {[0.25, 0.5, 0.75, 1].map((ratio) => {
+                  const y = barAreaHeight + 18 - ratio * barAreaHeight;
+                  return (
+                    <line
+                      key={ratio}
+                      x1="12"
+                      y1={y}
+                      x2={barChartWidth - 12}
+                      y2={y}
+                      stroke="#f1f5f9"
+                      strokeWidth="1"
                     />
-                  </BarTrack>
-                </BarRow>
-              ))}
-            </BarList>
+                  );
+                })}
+                <line
+                  x1="12"
+                  y1={barAreaHeight + 18}
+                  x2={barChartWidth - 12}
+                  y2={barAreaHeight + 18}
+                  stroke="#cbd5e1"
+                  strokeWidth="1.5"
+                />
+                {dailyBreakdown.map((d, idx) => {
+                  const barHeight =
+                    d.amount > 0
+                      ? Math.max(8, (d.amount / maxDailySpend) * (barAreaHeight - 10))
+                      : 0;
+                  const x = 24 + idx * barSlotWidth;
+                  const y = barAreaHeight + 18 - barHeight;
+                  return (
+                    <g key={`${d.label}-${idx}`}>
+                      <rect
+                        x={x}
+                        y={y}
+                        width="34"
+                        height={barHeight}
+                        rx="6"
+                        fill="#1e3a8a"
+                      />
+                      {d.amount > 0 && (
+                        <text
+                          x={x + 17}
+                          y={Math.max(12, y - 5)}
+                          textAnchor="middle"
+                          fontSize="10"
+                          fontWeight="700"
+                          fill="#0f172a"
+                        >
+                          {Math.round(d.amount)}
+                        </text>
+                      )}
+                      <text
+                        x={x + 17}
+                        y={barAreaHeight + 35}
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight="600"
+                        fill="#475569"
+                      >
+                        {d.label.length > 9 ? `${d.label.slice(5)}` : d.label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </DailyChartScroll>
           )}
         </PanelCard>
       </ChartsGrid>
@@ -1063,18 +1343,89 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
       <PanelCard>
         <PanelHeader>
           <h3>
+            <FaUsers color="#7c5cff" /> Group Expense Overview (Member-wise Spending)
+          </h3>
+        </PanelHeader>
+
+        {memberBreakdown.length === 0 ? (
+          <EmptyBox style={{ padding: "1.5rem 1rem" }}>
+            No member spending recorded yet.
+          </EmptyBox>
+        ) : (
+          <MemberGrid>
+            {memberBreakdown.map((m) => (
+              <MemberCard key={m.username}>
+                <MemberTop>
+                  <MemberAvatar>
+                    {(m.username || "U")[0].toUpperCase()}
+                  </MemberAvatar>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        color: "#0f172a",
+                        fontSize: "0.94rem",
+                      }}
+                    >
+                      {m.username}
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                      {m.count} expense(s) • {m.percentage}% of total
+                    </div>
+                  </div>
+                </MemberTop>
+                <div
+                  style={{
+                    fontSize: "1.12rem",
+                    fontWeight: 800,
+                    color: "#1e3a8a",
+                  }}
+                >
+                  {formatCurrency(m.amount, currency)}
+                </div>
+                <BarTrack>
+                  <BarFill $amount={m.amount} $width={m.percentage} $color="#7c5cff" />
+                </BarTrack>
+              </MemberCard>
+            ))}
+          </MemberGrid>
+        )}
+      </PanelCard>
+
+      <PanelCard>
+        <PanelHeader>
+          <h3>
             <FaReceipt color="#1e3a8a" /> Trip Expenses ({visibleExpenses.length})
           </h3>
-          {canEdit && (
-            <PrimaryBtn
-              type="button"
-              onClick={() =>
-                setExpenseModal({ open: true, editingExpense: null })
-              }
-            >
-              <FaPlus /> Add Expense
-            </PrimaryBtn>
-          )}
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+            <TabSwitch>
+              <button
+                type="button"
+                className={ledgerView === "list" ? "active" : ""}
+                onClick={() => setLedgerView("list")}
+              >
+                List View
+              </button>
+              <button
+                type="button"
+                className={ledgerView === "grouped" ? "active" : ""}
+                onClick={() => setLedgerView("grouped")}
+              >
+                Grouped by Member
+              </button>
+            </TabSwitch>
+
+            {canEdit && (
+              <PrimaryBtn
+                type="button"
+                onClick={() =>
+                  setExpenseModal({ open: true, editingExpense: null })
+                }
+              >
+                <FaPlus /> Add Expense
+              </PrimaryBtn>
+            )}
+          </div>
         </PanelHeader>
 
         <Toolbar>
@@ -1099,6 +1450,35 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
           </FilterPills>
 
           <FilterControls>
+            <CompactInput
+              type="date"
+              aria-label="Start date filter"
+              title="From date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+            <span style={{ fontSize: "0.8rem", color: "#64748b" }}>to</span>
+            <CompactInput
+              type="date"
+              aria-label="End date filter"
+              title="To date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+
+            <SelectInput
+              aria-label="Filter expenses by member"
+              value={memberFilter}
+              onChange={(e) => setMemberFilter(e.target.value)}
+            >
+              <option value="">All Members</option>
+              {membersList.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.username}
+                </option>
+              ))}
+            </SelectInput>
+
             <SelectInput
               aria-label="Filter expenses by day"
               value={dayFilter}
@@ -1113,93 +1493,60 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
               ))}
             </SelectInput>
 
+            <SelectInput
+              aria-label="Sort expenses"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="newest">Sort: Newest</option>
+              <option value="oldest">Sort: Oldest</option>
+              <option value="highest">Sort: Highest Amount</option>
+            </SelectInput>
+
             <SearchWrap>
               <FaSearch />
               <input
                 type="text"
-                placeholder="Search expenses..."
+                placeholder="Search title or notes..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </SearchWrap>
+
+            {hasActiveFilters && (
+              <SecondaryBtn type="button" onClick={clearFilters}>
+                <FaTimes /> Reset
+              </SecondaryBtn>
+            )}
           </FilterControls>
         </Toolbar>
 
         {visibleExpenses.length === 0 ? (
           <EmptyBox>
             <FaReceipt size={28} color="#94a3b8" style={{ marginBottom: 8 }} />
-            <p style={{ margin: 0 }}>
-              No expenses match the current filter.
-            </p>
+            <p style={{ margin: 0 }}>No expenses match the current filters.</p>
           </EmptyBox>
+        ) : ledgerView === "grouped" ? (
+          <div>
+            {groupedByMember.map((group) => (
+              <MemberGroupBlock key={group.username}>
+                <MemberGroupHeader>
+                  <span>
+                    {group.username} ({group.items.length} expense
+                    {group.items.length === 1 ? "" : "s"})
+                  </span>
+                  <span style={{ color: "#1e3a8a" }}>
+                    {formatCurrency(group.total, currency)}
+                  </span>
+                </MemberGroupHeader>
+                <div style={{ padding: "0.75rem", display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                  {group.items.map(renderExpenseRow)}
+                </div>
+              </MemberGroupBlock>
+            ))}
+          </div>
         ) : (
-          <ExpenseList>
-            {visibleExpenses.map((exp) => {
-              const catInfo = CATEGORY_MAP[exp.category] || CATEGORY_MAP.other;
-              return (
-                <ExpenseRow key={exp.id}>
-                  <ExpenseLeft>
-                    <ExpenseTitleRow>
-                      <strong>{exp.title}</strong>
-                      <Badge $bg={`${catInfo.color}18`} $color={catInfo.color}>
-                        {catInfo.label}
-                      </Badge>
-                      {exp.dayNumber && (
-                        <Badge $bg="#eff6ff" $color="#1e40af">
-                          Day {exp.dayNumber}
-                        </Badge>
-                      )}
-                    </ExpenseTitleRow>
-                    <ExpenseMeta>
-                      {exp.expenseDate && <span>Date: {exp.expenseDate}</span>}
-                      {exp.paidByDetails?.username && (
-                        <span>Paid by {exp.paidByDetails.username}</span>
-                      )}
-                      {exp.description && <span>{exp.description}</span>}
-                      {exp.notes && <span>{exp.notes}</span>}
-                      {exp.receiptImage && (
-                        <a
-                          href={exp.receiptImage}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ color: "#1e3a8a", fontWeight: 600 }}
-                        >
-                          View Receipt
-                        </a>
-                      )}
-                    </ExpenseMeta>
-                  </ExpenseLeft>
-
-                  <ExpenseRight>
-                    <AmountTag>{formatCurrency(exp.amount, exp.currency || currency)}</AmountTag>
-                    {canEdit && (
-                      <>
-                        <IconBtn
-                          type="button"
-                          title="Edit expense"
-                          onClick={() =>
-                            setExpenseModal({ open: true, editingExpense: exp })
-                          }
-                        >
-                          <FaEdit />
-                        </IconBtn>
-                        <IconBtn
-                          type="button"
-                          title="Delete expense"
-                          $bg="#fef2f2"
-                          $color="#b91c1c"
-                          $hoverBg="#fee2e2"
-                          onClick={() => handleDeleteExpense(exp)}
-                        >
-                          <FaTrash />
-                        </IconBtn>
-                      </>
-                    )}
-                  </ExpenseRight>
-                </ExpenseRow>
-              );
-            })}
-          </ExpenseList>
+          <ExpenseList>{visibleExpenses.map(renderExpenseRow)}</ExpenseList>
         )}
       </PanelCard>
 
@@ -1216,6 +1563,39 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
             await loadBudgetData(true);
           }}
         />
+      )}
+
+      {receiptLightbox && (
+        <LightboxOverlay onClick={() => setReceiptLightbox(null)}>
+          <img
+            src={receiptLightbox}
+            alt="Expense receipt"
+            style={{ maxWidth: "90vw", maxHeight: "88vh", borderRadius: 12 }}
+            onClick={(e) => e.stopPropagation()}
+          />
+          <button
+            type="button"
+            aria-label="Close receipt preview"
+            onClick={() => setReceiptLightbox(null)}
+            style={{
+              position: "absolute",
+              top: "1.5rem",
+              right: "1.5rem",
+              background: "rgba(255,255,255,0.15)",
+              border: "none",
+              color: "#fff",
+              width: 40,
+              height: 40,
+              borderRadius: "50%",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <FaTimes size={20} />
+          </button>
+        </LightboxOverlay>
       )}
     </Wrapper>
   );

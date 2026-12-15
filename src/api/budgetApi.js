@@ -42,6 +42,8 @@ export const fetchTripBudgetOverview = async (planId, filters = {}, token = null
   if (filters.category && filters.category !== "all") params.category = filters.category;
   if (filters.tripDay) params.trip_day = filters.tripDay;
   if (filters.paidBy) params.paid_by = filters.paidBy;
+  if (filters.startDate) params.start_date = filters.startDate;
+  if (filters.endDate) params.end_date = filters.endDate;
   if (token) params.token = token;
 
   const res = await apiClient.get(`/travel/plans/${planId}/budget/`, { params });
