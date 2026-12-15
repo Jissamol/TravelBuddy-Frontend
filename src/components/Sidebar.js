@@ -9,6 +9,8 @@ import {
   FaSuitcaseRolling,
   FaUtensils,
   FaCamera,
+  FaCalendarAlt,
+  FaWallet,
 } from "react-icons/fa";
 
 const SidebarContainer = styled.aside`
@@ -88,6 +90,12 @@ function Sidebar() {
         </SidebarLink>
         <SidebarLink onClick={() => navigate("/all-itineraries")}>
           <FaPlane /> My Trips
+        </SidebarLink>
+        <SidebarLink onClick={() => navigate("/day-planner")}>
+          <FaCalendarAlt /> Day Planner
+        </SidebarLink>
+        <SidebarLink onClick={() => navigate("/budget")}>
+          <FaWallet /> Budget & Expenses
         </SidebarLink>
         <SidebarLink onClick={() => navigate("/accommodations")}>
           <FaSuitcaseRolling /> Accommodations

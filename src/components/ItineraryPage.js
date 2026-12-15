@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import styled from "styled-components";
 import {
   FaMapMarkerAlt,
@@ -18,6 +18,8 @@ import {
 import Sidebar from "./Sidebar";
 import LiveRoute from "./LiveRoute";
 import ShareModal from "./ShareModal";
+import DayWisePlannerWorkspace from "./DayWisePlannerWorkspace";
+import TripBudgetWorkspace from "./TripBudgetWorkspace";
 
 // ---------------- Styled Components (unchanged) ----------------
 const MainContainer = styled.div`
@@ -416,6 +418,7 @@ const RetryButton = styled.button`
 function ItineraryPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { planId: routePlanId } = useParams();
   const fallbackImage =
     "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='540' viewBox='0 0 800 540'><rect width='800' height='540' fill='%23eef2f7'/><rect x='60' y='60' width='680' height='420' rx='28' fill='%23f8fafc' stroke='%23e2e8f0'/><circle cx='400' cy='220' r='70' fill='%23e2e8f0'/><path d='M300 360h200' stroke='%2394a3b8' stroke-width='12' stroke-linecap='round'/><path d='M260 400h280' stroke='%23cbd5e1' stroke-width='10' stroke-linecap='round'/></svg>";
   const [itineraries, setItineraries] = useState([]);
@@ -429,9 +432,20 @@ function ItineraryPage() {
   const [showShareModal, setShowShareModal] = useState(false);
   const [tripInfo, setTripInfo] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [viewMode, setViewMode] = useState("grid");
   const generationTriggered = useRef(false);
 
-  const { startLocation: initialStart, destination: initialDest, startCoords, destCoords, plan_id, token } = location.state || {};
+  const { startLocation: initialStart, destination: initialDest, startCoords, destCoords, plan_id: statePlanId, token } = location.state || {};
+  const [activePlanId, setActivePlanId] = useState(statePlanId || routePlanId || null);
+  const plan_id = activePlanId;
+
+  useEffect(() => {
+    const nextId = statePlanId || routePlanId || null;
+    if (nextId && nextId !== activePlanId) {
+      setActivePlanId(nextId);
+      setLastUpdated(null);
+    }
+  }, [statePlanId, routePlanId, activePlanId]);
   
   const [tripDetails, setTripDetails] = useState({
     startLocation: initialStart,
@@ -466,6 +480,8 @@ function ItineraryPage() {
       
       if (response.ok) {
         console.log("Itineraries saved successfully:", data);
+        const savedId = data.planId || data.plan_id;
+        if (savedId) setActivePlanId(savedId);
       } else {
         console.warn("Failed to save itineraries:", data);
       }
@@ -757,9 +773,92 @@ function ItineraryPage() {
                     : "Explore attractions on your journey"}
                 </Subtitle>
 
+                {(activePlanId || tripInfo?.id) && (
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      background: "rgba(255, 255, 255, 0.2)",
+                      padding: "0.35rem",
+                      borderRadius: "999px",
+                      gap: "0.4rem",
+                      marginTop: "1rem",
+                      backdropFilter: "blur(10px)",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("grid")}
+                      style={{
+                        border: "none",
+                        padding: "0.55rem 1.2rem",
+                        borderRadius: "999px",
+                        fontWeight: 700,
+                        fontSize: "0.9rem",
+                        cursor: "pointer",
+                        background: viewMode === "grid" ? "#ffffff" : "transparent",
+                        color: viewMode === "grid" ? "#667eea" : "#ffffff",
+                      }}
+                    >
+                      All Route Stops
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("daywise")}
+                      style={{
+                        border: "none",
+                        padding: "0.55rem 1.2rem",
+                        borderRadius: "999px",
+                        fontWeight: 700,
+                        fontSize: "0.9rem",
+                        cursor: "pointer",
+                        background: viewMode === "daywise" ? "#ffffff" : "transparent",
+                        color: viewMode === "daywise" ? "#667eea" : "#ffffff",
+                      }}
+                    >
+                      Day-wise Planner
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("budget")}
+                      style={{
+                        border: "none",
+                        padding: "0.55rem 1.2rem",
+                        borderRadius: "999px",
+                        fontWeight: 700,
+                        fontSize: "0.9rem",
+                        cursor: "pointer",
+                        background: viewMode === "budget" ? "#ffffff" : "transparent",
+                        color: viewMode === "budget" ? "#667eea" : "#ffffff",
+                      }}
+                    >
+                      Budget & Expenses
+                    </button>
+                  </div>
+                )}
+
               </Header>
 
-              {itineraries.length === 0 ? (
+              {viewMode === "budget" && (activePlanId || tripInfo?.id) ? (
+                <TripBudgetWorkspace
+                  planId={activePlanId || tripInfo.id}
+                  shareToken={token}
+                />
+              ) : viewMode === "daywise" && (activePlanId || tripInfo?.id) ? (
+                <DayWisePlannerWorkspace
+                  planId={activePlanId || tripInfo.id}
+                  shareToken={token}
+                  onSelectDirections={(item) => {
+                    setSelectedDestination([
+                      Number(item.lat ?? item.latitude),
+                      Number(item.lon ?? item.longitude),
+                    ]);
+                    setSelectedName(item.name);
+                    setSelectedImage(item.image);
+                    setSelectedRating(item.rating);
+                  }}
+                  onPlanChanged={() => setLastUpdated(null)}
+                />
+              ) : itineraries.length === 0 ? (
                 <EmptyState>
                   <EmptyStateIcon />
                   <EmptyStateTitle>No attractions found</EmptyStateTitle>
