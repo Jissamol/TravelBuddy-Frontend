@@ -15,9 +15,11 @@ export const CURRENCY_OPTIONS = [
 export const EXPENSE_CATEGORIES = [
   { id: "accommodation", label: "Accommodation", color: "#1e3a8a" },
   { id: "food", label: "Food & Dining", color: "#f97316" },
-  { id: "transport", label: "Transport", color: "#7c5cff" },
-  { id: "activities", label: "Activities & Sightseeing", color: "#10b981" },
+  { id: "transportation", label: "Transportation", color: "#7c5cff" },
+  { id: "flights", label: "Flights", color: "#0284c7" },
+  { id: "activities", label: "Activities & Entertainment", color: "#10b981" },
   { id: "shopping", label: "Shopping", color: "#ec4899" },
+  { id: "tickets", label: "Tickets & Entry Fees", color: "#eab308" },
   { id: "other", label: "Other", color: "#64748b" },
 ];
 

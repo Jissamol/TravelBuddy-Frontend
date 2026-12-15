@@ -702,6 +702,9 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
   if (!data?.plan) return null;
 
   const canEdit = Boolean(data.plan.canEdit);
+  const canManageBudget = Boolean(
+    data.plan.canManageBudget ?? data.plan.isOwner
+  );
   const currency = data.budget?.currency || "USD";
   const summary = data.summary || {};
   const categoryBreakdown = summary.categoryBreakdown || [];
@@ -757,7 +760,7 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
           <KpiValue>{formatCurrency(summary.totalBudget, currency)}</KpiValue>
           <KpiSub>
             <span>{data.budget?.notes || "Configured trip budget"}</span>
-            {canEdit && (
+            {canManageBudget && (
               <SecondaryBtn
                 type="button"
                 onClick={() => setShowBudgetEditor((prev) => !prev)}
@@ -836,7 +839,7 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
         </KpiCard>
       </KpiGrid>
 
-      {showBudgetEditor && canEdit && (
+      {showBudgetEditor && canManageBudget && (
         <BudgetEditorCard onSubmit={handleSaveBudget}>
           <PanelHeader>
             <h3>
@@ -1152,12 +1155,23 @@ function TripBudgetWorkspace({ planId, shareToken = null, onPlanLoaded }) {
                       {exp.paidByDetails?.username && (
                         <span>Paid by {exp.paidByDetails.username}</span>
                       )}
+                      {exp.description && <span>{exp.description}</span>}
                       {exp.notes && <span>{exp.notes}</span>}
+                      {exp.receiptImage && (
+                        <a
+                          href={exp.receiptImage}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: "#1e3a8a", fontWeight: 600 }}
+                        >
+                          View Receipt
+                        </a>
+                      )}
                     </ExpenseMeta>
                   </ExpenseLeft>
 
                   <ExpenseRight>
-                    <AmountTag>{formatCurrency(exp.amount, currency)}</AmountTag>
+                    <AmountTag>{formatCurrency(exp.amount, exp.currency || currency)}</AmountTag>
                     {canEdit && (
                       <>
                         <IconBtn

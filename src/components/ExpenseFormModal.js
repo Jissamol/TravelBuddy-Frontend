@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import styled from "styled-components";
 import {
   FaCalendarAlt,
+  FaCamera,
   FaMoneyBillWave,
   FaPlus,
   FaSave,
@@ -11,6 +12,7 @@ import {
   FaUser,
 } from "react-icons/fa";
 import {
+  CURRENCY_OPTIONS,
   EXPENSE_CATEGORIES,
   createTripExpense,
   updateTripExpense,
@@ -189,13 +191,16 @@ function ExpenseFormModal({
 
   const [formData, setFormData] = useState({
     title: editingExpense?.title || "",
+    description: editingExpense?.description || "",
     amount: editingExpense?.amount ? String(editingExpense.amount) : "",
+    currency: editingExpense?.currency || currency || "USD",
     category: editingExpense?.category || "food",
     expenseDate: editingExpense?.expenseDate || "",
     tripDay: editingExpense?.tripDay ? String(editingExpense.tripDay) : "",
     paidBy: editingExpense?.paidBy ? String(editingExpense.paidBy) : "",
     notes: editingExpense?.notes || "",
   });
+  const [receiptFile, setReceiptFile] = useState(null);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -210,15 +215,32 @@ function ExpenseFormModal({
     }
 
     try {
-      const payload = {
-        title: formData.title.trim(),
-        amount: numericAmount.toFixed(2),
-        category: formData.category,
-        expenseDate: formData.expenseDate || null,
-        tripDay: formData.tripDay ? Number(formData.tripDay) : null,
-        paidBy: formData.paidBy ? Number(formData.paidBy) : null,
-        notes: formData.notes.trim(),
-      };
+      let payload;
+      if (receiptFile) {
+        payload = new FormData();
+        payload.append("title", formData.title.trim());
+        payload.append("description", formData.description.trim());
+        payload.append("amount", numericAmount.toFixed(2));
+        payload.append("currency", formData.currency || currency || "USD");
+        payload.append("category", formData.category);
+        if (formData.expenseDate) payload.append("expense_date", formData.expenseDate);
+        if (formData.tripDay) payload.append("trip_day", formData.tripDay);
+        if (formData.paidBy) payload.append("paid_by", formData.paidBy);
+        payload.append("notes", formData.notes.trim());
+        payload.append("receipt_image", receiptFile);
+      } else {
+        payload = {
+          title: formData.title.trim(),
+          description: formData.description.trim(),
+          amount: numericAmount.toFixed(2),
+          currency: formData.currency || currency || "USD",
+          category: formData.category,
+          expenseDate: formData.expenseDate || null,
+          tripDay: formData.tripDay ? Number(formData.tripDay) : null,
+          paidBy: formData.paidBy ? Number(formData.paidBy) : null,
+          notes: formData.notes.trim(),
+        };
+      }
 
       if (isEditing) {
         await updateTripExpense(editingExpense.id, payload);
@@ -265,7 +287,7 @@ function ExpenseFormModal({
 
           <Row>
             <FieldGroup>
-              <label htmlFor="expense-amount">Amount ({currency}) *</label>
+              <label htmlFor="expense-amount">Amount *</label>
               <input
                 id="expense-amount"
                 type="number"
@@ -281,24 +303,54 @@ function ExpenseFormModal({
             </FieldGroup>
 
             <FieldGroup>
-              <label htmlFor="expense-category">
-                <FaTags /> Category
-              </label>
+              <label htmlFor="expense-currency">Currency</label>
               <select
-                id="expense-category"
-                value={formData.category}
+                id="expense-currency"
+                value={formData.currency}
                 onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, category: e.target.value }))
+                  setFormData((prev) => ({ ...prev, currency: e.target.value }))
                 }
               >
-                {EXPENSE_CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.label}
+                {CURRENCY_OPTIONS.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code}
                   </option>
                 ))}
               </select>
             </FieldGroup>
           </Row>
+
+          <FieldGroup>
+            <label htmlFor="expense-category">
+              <FaTags /> Category
+            </label>
+            <select
+              id="expense-category"
+              value={formData.category}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, category: e.target.value }))
+              }
+            >
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.label}
+                </option>
+              ))}
+            </select>
+          </FieldGroup>
+
+          <FieldGroup>
+            <label htmlFor="expense-description">Description (Optional)</label>
+            <input
+              id="expense-description"
+              type="text"
+              placeholder="Brief description of the expense"
+              value={formData.description}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, description: e.target.value }))
+              }
+            />
+          </FieldGroup>
 
           <Row>
             <FieldGroup>
@@ -366,6 +418,18 @@ function ExpenseFormModal({
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, notes: e.target.value }))
               }
+            />
+          </FieldGroup>
+
+          <FieldGroup>
+            <label htmlFor="expense-receipt">
+              <FaCamera /> Receipt Image (Optional)
+            </label>
+            <input
+              id="expense-receipt"
+              type="file"
+              accept="image/*"
+              onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
             />
           </FieldGroup>
 
